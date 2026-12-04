@@ -83,6 +83,39 @@ def get_ports():
                 AND ml2_port_bindings.status = 'ACTIVE'
                 AND ml2_port_bindings.host = %(host)s"""
 
+    # Floating IPs on unbound ports (e.g. Octavia OVN VIPs) are centralised by OVN on
+    # the router gateway chassis, using the gateway port's MAC.
+    query += """
+        UNION
+        SELECT
+            networksegments.segmentation_id AS segmentation_id,
+            gwports.mac_address             AS mac_address,
+            gwports.device_id               AS device_id,
+            gwports.device_owner            AS device_owner,
+            floatingips.floating_ip_address AS ip_address,
+            NULL                            AS subnet_id
+        FROM
+            floatingips
+            JOIN ports AS gwports
+                ON gwports.device_id = floatingips.router_id
+                AND gwports.device_owner = 'network:router_gateway'
+                AND gwports.network_id = floatingips.floating_network_id
+            JOIN ml2_port_bindings AS gwbindings
+                ON gwbindings.port_id = gwports.id
+            JOIN networksegments
+                ON networksegments.network_id = floatingips.floating_network_id
+            LEFT JOIN ml2_port_bindings AS fixedbindings
+                ON fixedbindings.port_id = floatingips.fixed_port_id
+                AND fixedbindings.status = 'ACTIVE'
+                AND fixedbindings.host <> ''
+        WHERE
+            floatingips.fixed_port_id IS NOT NULL
+            AND fixedbindings.port_id IS NULL
+            AND networksegments.network_type = 'vlan'
+            AND networksegments.physical_network = %(physnet)s
+            AND gwbindings.status = 'ACTIVE'
+            AND gwbindings.host = %(host)s"""
+
     return run_query(
         query,
         {"host": socket.getfqdn(), "physnet": conf["agent"]["physical_network"]},

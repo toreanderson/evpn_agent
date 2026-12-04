@@ -41,6 +41,9 @@ IRB in the future.
 * Advertisement of static routes to tenant networks behind routers as EVPN Type-5 Prefix
   routes (when address scopes match)
 * Static assignment of neighbour entries (ARP, ND) for IP addresses known to OpenStack 
+* Static assignment of neighbour entries for centralised floating IPs whose internal
+  port is not bound to any host (e.g., Octavia OVN load balancer VIPs), on the host
+  where the router's external gateway port is active
 * Dynamic learning of neighbour entries for IP addresse not known to OpenStack
 * Advertisement of neighbour entries as EVPN Type-2 MACIP routes (with IP)
 * L3 routing between provider networks and the underlay/default VRF (by leaking
